@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QLSinhvien - Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 32px auto; padding: 0 16px; background: #f4f7fb; color: #1f2937; }
+    .card { background: #fff; border-radius: 10px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-bottom: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, button { padding: 9px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; }
+    input { flex: 1; min-width: 160px; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+    button.secondary { background: #475569; }
+    button.danger { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; }
+    th { background: #eff6ff; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Quản lý Sinh viên (Demo)</h2>
+    <div class="row">
+      <input id="maSV" placeholder="MaSV (vd: SV02)" />
+      <input id="hoTen" placeholder="HoTen (vd: Trần Thị Bình)" />
+      <input id="lop" placeholder="Lop (vd: CNTT1)" />
+      <button onclick="saveSV()">Lưu</button>
+      <button class="secondary" onclick="resetForm()">Hủy</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <input id="search" placeholder="Tìm theo MaSV, HoTen, Lop..." oninput="render()" />
+      <button class="secondary" onclick="exportSQL()">Xuất SQL INSERT</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th>MaSV</th><th>HoTen</th><th>Lop</th><th>Thao tác</th></tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <strong>SQL Script</strong>
+    <pre id="sqlOut"></pre>
+  </div>
+
+  <script>
+    const KEY = "demo_ql_sinhvien_v1";
+    let editingId = null;
+    let data = JSON.parse(localStorage.getItem(KEY) || "null") || [
+      { MaSV: "SV01", HoTen: "Nguyễn Văn An", Lop: "CNTT1" }
+    ];
+
+    function persist() { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+    function saveSV() {
+      const MaSV = document.getElementById("maSV").value.trim();
+      const HoTen = document.getElementById("hoTen").value.trim();
+      const Lop = document.getElementById("lop").value.trim();
+      if (!MaSV || !HoTen || !Lop) return alert("Nhập đủ MaSV, HoTen, Lop.");
+
+      if (editingId) {
+        const idx = data.findIndex(x => x.MaSV === editingId);
+        if (idx !== -1) data[idx] = { MaSV, HoTen, Lop };
+        editingId = null;
+        document.getElementById("maSV").disabled = false;
+      } else {
+        if (data.some(x => x.MaSV.toLowerCase() === MaSV.toLowerCase())) return alert("Trùng MaSV.");
+        data.push({ MaSV, HoTen, Lop });
+      }
+      persist();
+      resetForm();
+      render();
+    }
+
+    function editSV(ma) {
+      const item = data.find(x => x.MaSV === ma);
+      if (!item) return;
+      editingId = item.MaSV;
+      document.getElementById("maSV").value = item.MaSV;
+      document.getElementById("maSV").disabled = true;
+      document.getElementById("hoTen").value = item.HoTen;
+      document.getElementById("lop").value = item.Lop;
+    }
+
+    function deleteSV(ma) {
+      data = data.filter(x => x.MaSV !== ma);
+      persist();
+      render();
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById("maSV").disabled = false;
+      document.getElementById("maSV").value = "";
+      document.getElementById("hoTen").value = "";
+      document.getElementById("lop").value = "";
+    }
+
+    function exportSQL() {
+      const esc = s => String(s).replace(/'/g, "''");
+      const lines = data.map(x =>
+        `INSERT INTO SinhVien (MaSV, HoTen, Lop) VALUES ('${esc(x.MaSV)}', N'${esc(x.HoTen)}', '${esc(x.Lop)}');`
+      );
+      document.getElementById("sqlOut").textContent = lines.join("\n");
+    }
+
+    function render() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const rows = data.filter(x =>
+        x.MaSV.toLowerCase().includes(q) ||
+        x.HoTen.toLowerCase().includes(q) ||
+        x.Lop.toLowerCase().includes(q)
+      );
+      document.getElementById("tbody").innerHTML = rows.map(x => `
+        <tr>
+          <td>${x.MaSV}</td>
+          <td>${x.HoTen}</td>
+          <td>${x.Lop}</td>
+          <td>
+            <button onclick="editSV('${x.MaSV}')">Sửa</button>
+            <button class="danger" onclick="deleteSV('${x.MaSV}')">Xóa</button>
+          </td>
+        </tr>
+      `).join("");
+      exportSQL();
+    }
+
+    render();
+  </script>
+</body>
+</html>
